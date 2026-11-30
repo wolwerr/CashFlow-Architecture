@@ -15,8 +15,8 @@ Aplicação de fluxo de caixa multicomerciante: registro de **créditos e débit
 - [1. Arquitetura em poucas palavras](#1-arquitetura-em-poucas-palavras)
 - [2. Pré-requisitos](#2-pré-requisitos)
 - [3. Clonar ou atualizar](#3-clonar-ou-atualizar)
-- [4. Instalação absolutamente limpa](#4-instalação-absolutamente-limpa-opcional-destrutiva)
-- [5. Configurar variáveis locais](#5-configurar-variáveis-locais)
+- [4. Configurar variáveis locais](#4-configurar-variáveis-locais)
+- [5. Instalação absolutamente limpa](#5-instalação-absolutamente-limpa-opcional-destrutiva)
 - [6. Inicializar PostgreSQL, RabbitMQ e Keycloak](#6-inicializar-primeiro-postgresql-rabbitmq-e-keycloak)
 - [7. Bootstrap no Keycloak](#7-bootstrap-obrigatório-no-keycloak-ambiente-zerado)
 - [8. Roteiro de uso e demonstração](#8-roteiro-de-uso-e-demonstração)
@@ -104,29 +104,7 @@ git pull origin main
 
 Se já tiver o repositório, execute apenas `cd`, `git checkout main` e `git pull`.
 
-## 4. Instalação absolutamente limpa (opcional, destrutiva)
-
-**ATENÇÃO: executa a exclusão permanente dos dados de demonstração do projeto local.** Apaga comerciantes, usuários e configuração do realm Keycloak, lançamentos, saldos e filas presentes nos volumes **deste projeto Compose**. Não use se houver dados importantes, nem execute `docker system prune --volumes`, que pode afetar outros projetos.
-
-Na **raiz** do repositório, confirme primeiro o projeto e volumes:
-
-```powershell
-docker compose config --services
-docker compose ps -a
-docker volume ls --filter label=com.docker.compose.project=cashflow-local
-```
-
-Se você realmente quer recomeçar do zero:
-
-```powershell
-docker compose down --volumes --remove-orphans
-docker compose ps -a
-docker volume ls --filter label=com.docker.compose.project=cashflow-local
-```
-
-`down --volumes` exclui os volumes nomeados deste Compose; os volumes de **outros projetos Docker** não são alvo. Imagens Docker compartilhadas permanecem instaladas, o que é normal. Para reconstruir sem cache, pode usar `docker compose build --no-cache` depois, se necessário.
-
-## 5. Configurar variáveis locais
+## 4. Configurar variáveis locais
 
 Crie o arquivo não versionado `.env`:
 
@@ -134,6 +112,17 @@ Crie o arquivo não versionado `.env`:
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
+
+**Antes de executar qualquer `docker compose`**, salve o arquivo `.env` na raiz do repositório e substitua todos os marcadores de senha em `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD` e `CASHFLOW_GRAFANA_PASSWORD` por valores próprios, fortes e não vazios. Não use literalmente `SUBSTITUA_POR_SENHA_LOCAL_...` nem `DEFINA_AQUI_SUA_SENHA_INICIAL_FORTE`. Se a instalação já existe, **preserve as credenciais existentes** e preencha apenas a variável ausente. Não compartilhe o conteúdo do `.env`.
+
+**Valide o Compose agora, depois de salvar o `.env`:**
+
+```powershell
+docker compose config --quiet
+docker compose config --services
+```
+
+O primeiro comando deve terminar **sem erros** e o segundo deve listar os serviços. Se ainda aparecer `CASHFLOW_GRAFANA_PASSWORD is missing a value`, confirme que o arquivo foi salvo como `.env` (e não `.env.txt`) na raiz do repositório e que a variável tem um valor não vazio. O Compose lê a configuração completa até para comandos como `ps` e `down`, portanto não execute etapas seguintes enquanto a validação falhar.
 
 ### Grafana e observabilidade local
 
@@ -155,6 +144,28 @@ O Keycloak usa essa senha para criar o **administrador temporário do bootstrap*
 Mantenha `KEYCLOAK_AUTHZ_CLIENT_SECRET` e `KEYCLOAK_MGMT_CLIENT_SECRET` vazios **somente até concluir a etapa 7**. `.env` é ignorado pelo Git. Não cole segredos em issues, capturas ou logs.
 
 **Não confunda:** `KEYCLOAK_ADMIN` é o administrador técnico do realm `master`; `cashflow.admin` é o usuário da plataforma no realm `cashflow`.
+
+## 5. Instalação absolutamente limpa (opcional, destrutiva)
+
+**ATENÇÃO: executa a exclusão permanente dos dados de demonstração do projeto local.** Apaga comerciantes, usuários e configuração do realm Keycloak, lançamentos, saldos e filas presentes nos volumes **deste projeto Compose**. Não use se houver dados importantes, nem execute `docker system prune --volumes`, que pode afetar outros projetos.
+
+**Somente depois de configurar e validar o `.env` na etapa 4**, confirme o projeto e os volumes na raiz do repositório:
+
+```powershell
+docker compose config --services
+docker compose ps -a
+docker volume ls --filter label=com.docker.compose.project=cashflow-local
+```
+
+Se você realmente quer recomeçar do zero:
+
+```powershell
+docker compose down --volumes --remove-orphans
+docker compose ps -a
+docker volume ls --filter label=com.docker.compose.project=cashflow-local
+```
+
+`down --volumes` exclui os volumes nomeados deste Compose; os volumes de **outros projetos Docker** não são alvo. Imagens Docker compartilhadas permanecem instaladas, o que é normal. Para reconstruir sem cache, pode usar `docker compose build --no-cache` depois, se necessário.
 
 ## 6. Inicializar PRIMEIRO PostgreSQL, RabbitMQ e Keycloak
 
@@ -505,7 +516,7 @@ docker compose ps
 docker compose logs --tail=100 transactions consolidation
 ```
 
-Para **apagar novamente toda a instalação local**, consulte a etapa 4 e confirme que não precisa dos dados. Não use `docker compose down --volumes` como rotina de atualização. Nunca publique o `.env` ou senhas de teste.
+Para **apagar novamente toda a instalação local**, consulte a etapa 5 e confirme que não precisa dos dados. Não use `docker compose down --volumes` como rotina de atualização. Nunca publique o `.env` ou senhas de teste.
 
 ## 12. Tecnologias e versões
 
